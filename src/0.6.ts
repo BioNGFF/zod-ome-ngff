@@ -229,10 +229,6 @@ const CoordinateTransformation = z.union([
     translation: z.array(z.number()).min(2),
   }),
 ]);
-const AxesSchema = z.object({
-  name: z.string(),
-  type: z.string()
-})
 
 const TransformationSchema = z.union([
   z.object({
@@ -271,7 +267,7 @@ const CoordinateTransformationSchema = z.object({
 
 const CoordinateSystemSchema = z.object({
   name: z.string(),
-  axes: z.array(AxesSchema)
+  axes: z.array(Axis),
 })
 const CoordinateTransformations = z.array(CoordinateTransformation)
   .min(1)
