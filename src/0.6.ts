@@ -224,7 +224,7 @@ z.union([
   z.object({
     type: z.literal("sequence"),
     //@to-do self-referential schema
-    transformations: z.any(),
+    transformations: z.array(z.object({})),
   }),
   z.object({ type: z.literal('identity') }),
   z.object({
