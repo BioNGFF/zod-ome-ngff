@@ -306,7 +306,7 @@ const StrictMultiscale = z.object({
       }),
     )
     .min(1),
-  coordinateSystems: z.array(CoordinateSystemSchema).optional(),
+  coordinateSystems: z.array(CoordinateSystemSchema),
   coordinateTransformations: CoordinateTransformations
 });
 
@@ -439,7 +439,7 @@ const StrictInnerWellSchema = z.object({
 
 const Scene = z.object({
   coordinateTransformations: CoordinateTransformations,
-  coordinateSystems: z.array(CoordinateSystemSchema).optional()
+  coordinateSystems: z.array(CoordinateSystemSchema)
 })
 
 export const SceneSchema = z.object({
