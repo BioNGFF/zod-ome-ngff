@@ -217,14 +217,21 @@ const Axes = z.array(Axis)
     }
   });
 
+// Recursive schemas can't be inferred by TypeScript, so the type is declared
+// explicitly and the schema is annotated with it.
+type CoordinateTransformation =
+  | { type: "sequence"; transformations: CoordinateTransformation[] }
+  | { type: "identity" }
+  | { type: "scale"; scale: number[] }
+  | { type: "translation"; translation: number[] }
+  | { type: "rotation"; rotation: number[][] }
+  | { type: "affine"; affine: number[][] };
 
-
-const CoordinateTransformation = z.lazy(() => 
+const CoordinateTransformation: z.ZodType<CoordinateTransformation> = z.lazy(() =>
 z.union([
   z.object({
     type: z.literal("sequence"),
-    //@to-do self-referential schema
-    transformations: z.array(z.object({})),
+    transformations: WrapperTransforms,
   }),
   z.object({ type: z.literal('identity') }),
   z.object({
@@ -246,7 +253,11 @@ z.union([
   })
 
 ])
-)  
+)
+
+// Transformations nested inside a wrapper transformation (e.g. "sequence"),
+// which don't require their own input/output.
+const WrapperTransforms = z.array(CoordinateTransformation)
 
 const CoordinateSystemSchema = z.object({
   name: z.string(),
