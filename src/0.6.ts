@@ -18,7 +18,6 @@ function withVersion<T extends z.ZodRawShape>(InnerSchema: T) {
   return withVersionSchema
 }
 
-
 // PLATE
 
 const StrictAquisition = z.object({
@@ -218,23 +217,14 @@ const Axes = z.array(Axis)
     }
   });
 
-const CoordinateTransformation = z.union([
-  z.object({ type: z.enum(["identity"]) }),
-  z.object({
-    type: z.enum(["scale"]),
-    scale: z.array(z.number()).min(2),
-  }),
-  z.object({
-    type: z.enum(["translation"]),
-    translation: z.array(z.number()).min(2),
-  }),
-]);
 
-const TransformationSchema = z.union([
+
+const CoordinateTransformation = z.lazy(() => 
+z.union([
   z.object({
     type: z.literal("sequence"),
+    //@to-do self-referential schema
     transformations: z.any(),
-
   }),
   z.object({ type: z.literal('identity') }),
   z.object({
@@ -255,24 +245,25 @@ const TransformationSchema = z.union([
     affine: z.array(z.array(z.number()))
   })
 
-]);
-
-const CoordinateTransformationSchema = z.object({
-  input: z.union([z.object({ path: z.string(), name: z.string() }), z.string()]),
-  output: z.union([z.object({ name: z.string() }), z.string()]),
-  type: z.string(),
-  transformations: z.array(z.any())
-})
-
+])
+)  
 
 const CoordinateSystemSchema = z.object({
   name: z.string(),
   axes: z.array(Axis),
 })
-const CoordinateTransformations = z.array(CoordinateTransformation)
+
+const CoordinateTransformationMapping = z.object({
+  input: z.union([z.object({ path: z.string(), name: z.string() }), z.string()]),
+  output: z.union([z.object({ name: z.string() }), z.string()]),
+})
+
+const CoordinateTransformationWithMapping = CoordinateTransformationMapping.and(CoordinateTransformation)
+
+const CoordinateTransformations = z.array(CoordinateTransformationWithMapping)
   .min(1)
   .superRefine((ts, ctx) => {
-    let scales = ts.filter((t): t is { type: "scale"; scale: number[] } =>
+    let scales = ts.filter((t) =>
       t.type === "scale"
     );
     let unique_scales = new Set(scales.map((s) => s.scale.join(".")));
@@ -293,18 +284,19 @@ const CoordinateTransformations = z.array(CoordinateTransformation)
     }
   });
 
+
 const StrictMultiscale = z.object({
   name: z.string(),
   datasets: z
     .array(
       z.object({
         path: z.string(),
-        coordinateTransformations: z.array(CoordinateTransformationSchema),
+        coordinateTransformations: CoordinateTransformations,
       }),
     )
     .min(1),
   coordinateSystems: z.array(CoordinateSystemSchema).optional(),
-  coordinateTransformations: z.array(CoordinateTransformationSchema).optional()
+  coordinateTransformations: CoordinateTransformations
 });
 
 const Multiscale = StrictMultiscale.partial({
