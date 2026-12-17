@@ -263,7 +263,7 @@ const CoordinateTransformationWithMapping = CoordinateTransformationMapping.and(
 const CoordinateTransformations = z.array(CoordinateTransformationWithMapping)
   .min(1)
   .superRefine((ts, ctx) => {
-    let scales = ts.filter((t) =>
+    let scales = ts.filter((t): t is z.infer<typeof CoordinateTransformationWithMapping> & { type: "scale"; scale: number[] } =>
       t.type === "scale"
     );
     let unique_scales = new Set(scales.map((s) => s.scale.join(".")));
@@ -427,7 +427,7 @@ const StrictInnerWellSchema = z.object({
 
 
 const Scene = z.object({
-  coordinateTransformations: z.array(CoordinateTransformationSchema),
+  coordinateTransformations: CoordinateTransformations,
   coordinateSystems: z.array(CoordinateSystemSchema).optional()
 })
 
