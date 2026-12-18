@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Orientation, to_date } from "./shared.js";
 
 export const VersionSchema = z
-  .enum(["0.9", "0.9dev1", "0.9dev2"])
+  .enum(["0.6.dev3", "0.6"])
   .describe("The version of the OME-Zarr Metadata");
 
 
@@ -17,7 +17,6 @@ function withVersion<T extends z.ZodRawShape>(InnerSchema: T) {
 
   return withVersionSchema
 }
-
 
 // PLATE
 
@@ -185,9 +184,7 @@ const Axis = z.object({
   name: z.string(),
   type: z.string().default("space"),
   unit: z.string().optional(),
-  // RFC-4. Nullish rather than optional because the RFC says an absent field and an
-  // explicit null mean the same thing
-  orientation: Orientation.nullish(),
+  orientation: Orientation.nullish()
 });
 
 const Axes = z.array(Axis)
@@ -221,23 +218,21 @@ const Axes = z.array(Axis)
     }
   });
 
-const CoordinateTransformation = z.union([
-  z.object({ type: z.enum(["identity"]) }),
-  z.object({
-    type: z.enum(["scale"]),
-    scale: z.array(z.number()).min(2),
-  }),
-  z.object({
-    type: z.enum(["translation"]),
-    translation: z.array(z.number()).min(2),
-  }),
-]);
+// Recursive schemas can't be inferred by TypeScript, so the type is declared
+// explicitly and the schema is annotated with it.
+type CoordinateTransformation =
+  | { type: "sequence"; transformations: CoordinateTransformation[] }
+  | { type: "identity" }
+  | { type: "scale"; scale: number[] }
+  | { type: "translation"; translation: number[] }
+  | { type: "rotation"; rotation: number[][] }
+  | { type: "affine"; affine: number[][] };
 
-const TransformationSchema = z.union([
+const CoordinateTransformation: z.ZodType<CoordinateTransformation> = z.lazy(() =>
+z.union([
   z.object({
     type: z.literal("sequence"),
-    transformations: z.any(),
-
+    transformations: WrapperTransforms,
   }),
   z.object({ type: z.literal('identity') }),
   z.object({
@@ -258,26 +253,29 @@ const TransformationSchema = z.union([
     affine: z.array(z.array(z.number()))
   })
 
-]);
+])
+)
 
-const CoordinateTransformationSchema = z.object({
-  input: z.union([z.object({ path: z.string(), name: z.string() }), z.string()]),
-  output: z.union([z.object({ name: z.string() }), z.string()]),
-  type: z.string(),
-  transformations: z.array(z.any())
-})
-
+// Transformations nested inside a wrapper transformation (e.g. "sequence"),
+// which don't require their own input/output.
+const WrapperTransforms = z.array(CoordinateTransformation)
 
 const CoordinateSystemSchema = z.object({
   name: z.string(),
-  // `Axis`, not a reduced copy of it: a second axis schema here silently dropped
-  // `unit` from every v0.6 image, and would have dropped `orientation` too.
   axes: z.array(Axis),
 })
-const CoordinateTransformations = z.array(CoordinateTransformation)
+
+const CoordinateTransformationMapping = z.object({
+  input: z.union([z.object({ path: z.string(), name: z.string() }), z.string()]),
+  output: z.union([z.object({ name: z.string() }), z.string()]),
+})
+
+const CoordinateTransformationWithMapping = CoordinateTransformationMapping.and(CoordinateTransformation)
+
+const CoordinateTransformations = z.array(CoordinateTransformationWithMapping)
   .min(1)
   .superRefine((ts, ctx) => {
-    let scales = ts.filter((t): t is { type: "scale"; scale: number[] } =>
+    let scales = ts.filter((t): t is z.infer<typeof CoordinateTransformationWithMapping> & { type: "scale"; scale: number[] } =>
       t.type === "scale"
     );
     let unique_scales = new Set(scales.map((s) => s.scale.join(".")));
@@ -298,18 +296,19 @@ const CoordinateTransformations = z.array(CoordinateTransformation)
     }
   });
 
+
 const StrictMultiscale = z.object({
   name: z.string(),
   datasets: z
     .array(
       z.object({
         path: z.string(),
-        coordinateTransformations: z.array(CoordinateTransformationSchema),
+        coordinateTransformations: CoordinateTransformations,
       }),
     )
     .min(1),
-  coordinateSystems: z.array(CoordinateSystemSchema).optional(),
-  coordinateTransformations: z.array(CoordinateTransformationSchema).optional()
+  coordinateSystems: z.array(CoordinateSystemSchema),
+  coordinateTransformations: CoordinateTransformations
 });
 
 const Multiscale = StrictMultiscale.partial({
@@ -440,8 +439,8 @@ const StrictInnerWellSchema = z.object({
 
 
 const Scene = z.object({
-  coordinateTransformations: z.array(CoordinateTransformationSchema),
-  coordinateSystems: z.array(CoordinateSystemSchema).optional()
+  coordinateTransformations: CoordinateTransformations,
+  coordinateSystems: z.array(CoordinateSystemSchema)
 })
 
 export const SceneSchema = z.object({
