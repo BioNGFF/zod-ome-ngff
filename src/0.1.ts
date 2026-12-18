@@ -32,7 +32,7 @@ const Omero = z.object({
       color: z.string(),
       active: z.boolean().optional(),
     }),
-  ).optional(),
+  ),
 });
 
 function createImageSchema<T extends z.ZodTypeAny>(multiscale: T) {
