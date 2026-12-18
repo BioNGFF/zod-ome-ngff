@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Orientation, to_date } from "./shared.js";
 
 export const VersionSchema = z
-  .enum(["0.6.dev3", "0.6"])
+  .enum(["0.9", "0.9.dev2"])
   .describe("The version of the OME-Zarr Metadata");
 
 
