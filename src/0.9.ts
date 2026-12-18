@@ -324,11 +324,10 @@ const Omero = z.object({
           max: z.number(),
           min: z.number(),
           start: z.number(),
-        })
-        .optional(),
+        }),
       label: z.string().optional(),
       family: z.string().optional(),
-      color: z.string().optional(),
+      color: z.string(),
       active: z.boolean().optional(),
     })
   ),

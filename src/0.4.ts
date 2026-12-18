@@ -266,17 +266,18 @@ const Multiscale = StrictMultiscale.partial({
 const Omero = z.object({
   channels: z.array(
     z.object({
-      window: z.object({
-        end: z.number(),
-        max: z.number(),
-        min: z.number(),
-        start: z.number(),
-      }),
+      window: z
+        .object({
+          end: z.number(),
+          max: z.number(),
+          min: z.number(),
+          start: z.number(),
+        }),
       label: z.string().optional(),
       family: z.string().optional(),
       color: z.string(),
       active: z.boolean().optional(),
-    }),
+    })
   ),
 });
 
